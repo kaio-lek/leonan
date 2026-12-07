@@ -4,9 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 
 type TelaPrincipalProps = {
   aoMudarTela: (tela: 'mapa' | 'meusEventos') => void;
+  aoSair: () => void;
+  nomeUsuario: string;
 };
 
-export default function TelaPrincipal({ aoMudarTela }: TelaPrincipalProps) {
+export default function TelaPrincipal({ aoMudarTela, aoSair, nomeUsuario }: TelaPrincipalProps) {
   const imagemPerfil = require('./leonan.jpeg');
   const imagemSaoPedro = require('./festa-sao-pedro.jpeg');
   const imagemFestaJunina = require('./festa-junina.webp');
@@ -16,6 +18,7 @@ export default function TelaPrincipal({ aoMudarTela }: TelaPrincipalProps) {
   const [textoPesquisa, setTextoPesquisa] = useState('');
   const [eventoAberto, setEventoAberto] = useState('');
   const [mostrarMaisDestaques, setMostrarMaisDestaques] = useState(false);
+  const [perfilAberto, setPerfilAberto] = useState(false);
 
   const alternarEvento = (nome: string) => setEventoAberto(eventoAberto === nome ? '' : nome);
   const clicarVerMais = () => !mostrarMaisDestaques ? setMostrarMaisDestaques(true) : Alert.alert('Aviso', 'Não há mais eventos disponíveis para o dia.');
@@ -32,18 +35,38 @@ export default function TelaPrincipal({ aoMudarTela }: TelaPrincipalProps) {
     </View>
   );
 
+  if (perfilAberto) {
+    return (
+      <SafeAreaView style={s.tela}>
+        <View style={s.perfilTopo}>
+          <TouchableOpacity onPress={() => setPerfilAberto(false)} style={s.voltarPerfil} accessibilityRole="button" accessibilityLabel="Voltar">
+            <Ionicons name="arrow-back" size={24} color="#063a70" />
+          </TouchableOpacity>
+          <Text style={s.perfilTitulo}>Meu perfil</Text>
+        </View>
+        <View style={s.perfilConteudo}>
+          <Image source={imagemPerfil} style={s.perfilAvatar} />
+          <Text style={s.perfilNome}>{nomeUsuario}</Text>
+          <Text style={s.cidade}>Cruzeiro do Sul 4.0</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={s.tela}>
       <ScrollView style={s.conteudo} showsVerticalScrollIndicator={false}>
         <View style={s.cabecalho}>
           <View style={s.row}>
-            <Image source={imagemPerfil} style={s.avatar} />
+            <TouchableOpacity onPress={() => setPerfilAberto(true)} accessibilityRole="button" accessibilityLabel="Abrir perfil">
+              <Image source={imagemPerfil} style={s.avatar} />
+            </TouchableOpacity>
             <View>
-              <Text style={s.saudacao}>Olá, Leonan!</Text>
+              <Text style={s.saudacao}>Olá, {nomeUsuario}!</Text>
               <Text style={s.cidade}>Cruzeiro do Sul 4.0</Text>
             </View>
           </View>
-          <TouchableOpacity><Ionicons name="exit-outline" size={26} color="#1A1A1A" /></TouchableOpacity>
+          <TouchableOpacity onPress={aoSair} accessibilityRole="button" accessibilityLabel="Sair da conta"><Ionicons name="exit-outline" size={26} color="#1A1A1A" /></TouchableOpacity>
         </View>
 
         <View style={s.caixaPesquisa}>
@@ -167,7 +190,13 @@ const s = StyleSheet.create({
   tela: { flex: 1, backgroundColor: '#F3EFF3' },
   conteudo: { flex: 1, paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center' },
-  cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 20 },
+  cabecalho: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 506, marginBottom: 20 },
+  perfilTopo: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 16, gap: 14 },
+  voltarPerfil: { padding: 8 },
+  perfilTitulo: { fontSize: 22, fontWeight: 'bold', color: '#091038' },
+  perfilConteudo: { alignItems: 'center', paddingTop: 48 },
+  perfilAvatar: { width: 112, height: 112, borderRadius: 56 },
+  perfilNome: { fontSize: 22, fontWeight: 'bold', color: '#091038', marginTop: 16 },
   avatar: { width: 48, height: 48, borderRadius: 24, marginRight: 12 },
   saudacao: { fontSize: 13, color: '#4A4A4A' },
   cidade: { fontSize: 18, fontWeight: 'bold', color: '#19194D' },

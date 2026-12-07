@@ -1,41 +1,22 @@
 import React, { useState } from "react";
 import { View, StyleSheet, Text, ScrollView, TouchableOpacity, TextInput, Switch, KeyboardAvoidingView, Keyboard, Platform } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import { Alert } from "react-native";
+import { criarEvento, excluirEvento as apagarEvento, listarMeusEventos, type Evento } from "./utils/data";
 
 type TerceiraTelaProps = {
   aoMudarParaMapa: () => void;
   aoMudarParaInicio: () => void;
 };
 
-type Evento = {
-  id: number;
-  nome: string;
-  categoria: string;
-  horario: string;
-  local: string;
-  maiorDeIdade: boolean;
-};
-
 export default function TerceiraTela({ aoMudarParaMapa, aoMudarParaInicio }: TerceiraTelaProps) {
-  const [eventos, setEventos] = useState<Evento[]>([
-    {
-      id: 1,
-      nome: "Aniversário Do Davi",
-      categoria: "Festa",
-      horario: "18:00 - 22:00",
-      local: "Espaço Oh, de Casa - R. Antônio José Santana",
-      maiorDeIdade: false,
-    },
-    {
-      id: 2,
-      nome: "Festa de Debut",
-      categoria: "Festa",
-      horario: "18:00 - 23:00",
-      local: "Espaço Summer - R. Trinta e Um, 70",
-      maiorDeIdade: false,
-    },
-  ]);
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [carregandoEventos, setCarregandoEventos] = useState(true);
   const [tecladoVisivel, setTecladoVisivel] = useState(false);
+
+  React.useEffect(() => {
+    listarMeusEventos().then(setEventos).catch((error: Error) => Alert.alert("Erro ao carregar eventos", error.message)).finally(() => setCarregandoEventos(false));
+  }, []);
 
   React.useEffect(() => {
     const mostrar = Keyboard.addListener("keyboardDidShow", () => setTecladoVisivel(true));
@@ -54,19 +35,26 @@ export default function TerceiraTela({ aoMudarParaMapa, aoMudarParaInicio }: Ter
 
   const categoriasDisponiveis = ["Festa", "Shows", "Esportes", "Cultura", "Gastronomia", "Religioso"];
 
-  function adicionarEvento() {
+  async function adicionarEvento() {
     if (!nomeNovo.trim()) return;
 
-    const novoEvento: Evento = {
-      id: Date.now(),
+    const novoEvento = {
       nome: nomeNovo,
       categoria: categoriaSelecionada,
       horario: horarioNovo.trim() || "00:00 - 00:00",
       local: enderecoNovo || "Local A Definir",
       maiorDeIdade: restrito18,
+      latitude: null,
+      longitude: null,
     };
 
-    setEventos([...eventos, novoEvento]);
+    try {
+      const salvo = await criarEvento(novoEvento);
+      setEventos((atuais) => [salvo, ...atuais]);
+    } catch (error) {
+      Alert.alert("Não foi possível salvar o evento", error instanceof Error ? error.message : "Tente novamente.");
+      return;
+    }
     setNomeNovo("");
     setEnderecoNovo("");
     setCategoriaSelecionada("Festa");
@@ -74,9 +62,13 @@ export default function TerceiraTela({ aoMudarParaMapa, aoMudarParaInicio }: Ter
     setRestrito18(false);
   }
 
-  function excluirEvento(id: number) {
-    const novaLista = eventos.filter((evento) => evento.id !== id);
-    setEventos(novaLista);
+  async function excluirEvento(id: string) {
+    try {
+      await apagarEvento(id);
+      setEventos((atuais) => atuais.filter((evento) => evento.id !== id));
+    } catch (error) {
+      Alert.alert("Não foi possível excluir", error instanceof Error ? error.message : "Tente novamente.");
+    }
   }
 
   return (
@@ -88,6 +80,8 @@ export default function TerceiraTela({ aoMudarParaMapa, aoMudarParaInicio }: Ter
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
       >
         <Text style={styles.title}>Meus Eventos Cadastrados</Text>
+
+        {carregandoEventos && <Text style={{ color: "#6b7280", marginBottom: 12 }}>Carregando eventos...</Text>}
 
         {eventos.map((evento) => (
           <View key={evento.id} style={styles.card}>

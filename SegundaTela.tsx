@@ -1,52 +1,39 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import { Feather } from "@expo/vector-icons";
 import TerceiraTela from "./TerceiraTela";
 import TelaPrincipal from "./PrimeiraTela";
+import { listarEventos, type Evento } from "./utils/data";
+import { Alert } from "react-native";
 
-export default function SegundaTela() {
+type SegundaTelaProps = { aoSair: () => void; nomeUsuario: string };
+
+export default function SegundaTela({ aoSair, nomeUsuario }: SegundaTelaProps) {
   const [tela, setTela] = useState<"inicio" | "mapa" | "meusEventos">("inicio");
   const [busca, setBusca] = useState("");
   const [categoriaSelecionada, setCategoriaSelecionada] = useState("Todos");
   const categorias = ["Todos", "Festa", "Shows", "Esportes", "Cultura", "Gastronomia", "Religioso"];
   const [eventoSelecionado, setEventoSelecionado] = useState<any>(null);
+  const [eventosMapa, setEventosMapa] = useState<Evento[]>([]);
+
+  useEffect(() => {
+    listarEventos().then(setEventosMapa).catch((error: Error) => Alert.alert("Não foi possível carregar os eventos", error.message));
+  }, []);
 
 
-  const eventosMapa = [
-    {
-      id: 1,
-      nome: "Aniversário Do Davi",
-      categoria: "Festa",
-      horario: "18:00 - 21:00",
-      local: "Espaço Oh, de Casa - R. Antônio José Santana",
-      latitude: -16.1855,
-      longitude: -40.6865,
-    },
-    {
-      id: 2,
-      nome: "Festa de Debut",
-      categoria: "Festa",
-      horario: "18:00 - 21:00",
-      local: "Espaço Summer - R. Trinta e Um, 70",
-      latitude: -16.1912,
-      longitude: -40.6905,
-    },
-  ];
   const eventosFiltrados = eventosMapa.filter((evento) => {
     const bateBusca =
       evento.nome.toLowerCase().includes(busca.toLowerCase()) ||
       evento.local.toLowerCase().includes(busca.toLowerCase()) ||
       evento.categoria.toLowerCase().includes(busca.toLowerCase());
 
-    const bateCategoria =
-      categoriaSelecionada === "Todos" ||
-      evento.categoria.toLowerCase() === categoriaSelecionada.toLowerCase();
+    const bateCategoria = categoriaSelecionada === "Todos" || evento.categoria.toLowerCase() === categoriaSelecionada.toLowerCase();
     return bateBusca && bateCategoria;
   });
 
 
-  if (tela === "inicio") return <TelaPrincipal aoMudarTela={setTela} />;
+  if (tela === "inicio") return <TelaPrincipal aoMudarTela={setTela} aoSair={aoSair} nomeUsuario={nomeUsuario} />;
   if (tela === "meusEventos") {
     return <TerceiraTela aoMudarParaMapa={() => setTela("mapa")} aoMudarParaInicio={() => setTela("inicio")} />;
   }
@@ -58,17 +45,17 @@ export default function SegundaTela() {
         onPress={() => setEventoSelecionado(null)}
         initialRegion={{
           latitude: -16.1887,
-          longitude: -40 .688,
+          longitude: -40.688,
           latitudeDelta: 0.03,
           longitudeDelta: 0.03,
 
         }}>
 
-        {eventosFiltrados.map((evento) => (
+        {eventosFiltrados.filter((evento) => evento.latitude !== null && evento.longitude !== null).map((evento) => (
           <Marker key={evento.id}
             coordinate={{
-              latitude: evento.latitude,
-              longitude: evento.longitude,
+              latitude: evento.latitude!,
+              longitude: evento.longitude!,
             }}
             onPress={(e) => {
               e.stopPropagation();
@@ -167,7 +154,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 75,
     left: 16,
-    right: 16,
+    right: 72,
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#FFFFFF",
