@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   SafeAreaView,
@@ -26,6 +25,8 @@ export default function TelaCadastro({ aoConcluirCadastro, aoVoltarParaLogin }: 
   const [senha, setSenha] = useState("");
   const [interesses, setInteresses] = useState<string[]>([]);
   const [carregando, setCarregando] = useState(false);
+  const [mensagem, setMensagem] = useState("");
+  const [mensagemSucesso, setMensagemSucesso] = useState(false);
 
   function alternarInteresse(item: string) {
     setInteresses((atuais) => atuais.includes(item) ? atuais.filter((interesse) => interesse !== item) : [...atuais, item]);
@@ -33,22 +34,41 @@ export default function TelaCadastro({ aoConcluirCadastro, aoVoltarParaLogin }: 
 
   function concluir() {
     if (!nome.trim() || !email.trim() || !senha) {
-      Alert.alert("Complete seus dados", "Preencha nome, e-mail e senha para criar sua conta.");
+      setMensagem("Preencha nome, e-mail e senha para criar sua conta.");
+      setMensagemSucesso(false);
       return;
     }
     if (senha.length < 8) {
-      Alert.alert("Escolha outra senha", "Use pelo menos 8 caracteres.");
+      setMensagem("Use uma senha com pelo menos 8 caracteres.");
+      setMensagemSucesso(false);
       return;
     }
+    setMensagem("");
     setCarregando(true);
     aoConcluirCadastro({ nome: nome.trim(), email: email.trim(), senha, interesses })
       .then((resultado) => {
         if (resultado.precisaConfirmarEmail) {
-          Alert.alert("Confirme seu e-mail", "Enviamos um link de confirmação. Após confirmar, volte e entre na sua conta.");
-          aoVoltarParaLogin();
+          setMensagem("Conta criada! Confira sua caixa de entrada e confirme o e-mail. Depois, toque em Fazer login.");
+          setMensagemSucesso(true);
         }
       })
-      .catch((erro: Error) => Alert.alert("Não foi possível criar a conta", erro.message))
+      .catch((erro: Error) => {
+        const detalhe = erro.message.toLowerCase();
+        if (detalhe.includes("email rate limit exceeded") || detalhe.includes("over_email_send_rate_limit") || detalhe.includes("rate limit")) {
+          setMensagem("O Supabase atingiu o limite temporário de e-mails. Confira Authentication > Users para ver se sua conta já foi criada. Aguarde o limite renovar antes de tentar de novo.");
+        } else if (detalhe.includes("user already registered") || detalhe.includes("already been registered")) {
+          setMensagem("Este e-mail já tem uma conta. Toque em Fazer login.");
+        } else if (detalhe.includes("password") && (detalhe.includes("weak") || detalhe.includes("short"))) {
+          setMensagem("A senha precisa ter pelo menos 8 caracteres e atender aos requisitos do Supabase.");
+        } else if (detalhe.includes("email") && (detalhe.includes("invalid") || detalhe.includes("valid"))) {
+          setMensagem("Confira se o endereço de e-mail está escrito corretamente.");
+        } else if (detalhe.includes("fetch") || detalhe.includes("network")) {
+          setMensagem("Não foi possível conectar ao Supabase. Confira a conexão e tente novamente.");
+        } else {
+          setMensagem(erro.message || "Não foi possível criar a conta. Tente novamente.");
+        }
+        setMensagemSucesso(false);
+      })
       .finally(() => setCarregando(false));
   }
 
@@ -90,6 +110,12 @@ export default function TelaCadastro({ aoConcluirCadastro, aoVoltarParaLogin }: 
               })}
             </View>
 
+            {!!mensagem && (
+              <Text accessibilityRole="alert" style={[styles.message, mensagemSucesso && styles.successMessage]}>
+                {mensagem}
+              </Text>
+            )}
+
             <TouchableOpacity style={styles.primaryButton} onPress={concluir} disabled={carregando} accessibilityRole="button">
               <Text style={styles.buttonText}>{carregando ? "Criando conta..." : "Criar conta"}</Text>
               <Feather name="arrow-right" size={20} color="#fff" />
@@ -128,6 +154,8 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: "#f2e8fc", borderColor: "#8737d7" },
   chipText: { color: "#343943", fontSize: 13, fontWeight: "600" },
   chipTextActive: { color: "#7830c3" },
+  message: { color: "#a12828", fontSize: 14, lineHeight: 20, marginTop: 18 },
+  successMessage: { color: "#176b43" },
   primaryButton: { minHeight: 60, borderRadius: 34, backgroundColor: "#063a70", alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 10, marginTop: 26, shadowColor: "#7735a8", shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.17, shadowRadius: 12, elevation: 5 },
   buttonText: { color: "#fff", fontWeight: "800", fontSize: 17 },
   footer: { alignItems: "center", gap: 7, marginTop: "auto", paddingTop: 28 },

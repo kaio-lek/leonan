@@ -1,25 +1,39 @@
 import React, { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, } from "react-native";
+import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, } from "react-native";
 import { Feather } from "@expo/vector-icons";
 
 type Props = {
     aoEntrar: (email: string, senha: string) => Promise<void>;
-    aoEsquecerSenha: (email: string) => Promise<void>;
     aoCadastrar: () => void;
 };
 
-export default function TelaLogin({ aoEntrar, aoCadastrar, aoEsquecerSenha }: Props) {
+export default function TelaLogin({ aoEntrar, aoCadastrar }: Props) {
     const [email, setEmail] = useState("");
     const [senha, setSenha] = useState("");
     const [carregando, setCarregando] = useState(false);
+    const [mensagem, setMensagem] = useState("");
 
     function entrar() {
         if (!email.trim() || !senha) {
-            Alert.alert("Faltam dados", "Informe seu e-mail e sua senha para continuar.");
+            setMensagem("Informe seu e-mail e sua senha para continuar.");
             return;
         }
+        setMensagem("");
         setCarregando(true);
-        aoEntrar(email.trim(), senha).catch((erro: Error) => Alert.alert("Não foi possível entrar", erro.message)).finally(() => setCarregando(false));
+        aoEntrar(email.trim(), senha)
+            .catch((erro: Error) => {
+                const detalhe = erro.message.toLowerCase();
+                if (detalhe.includes("invalid login credentials")) {
+                    setMensagem("E-mail ou senha incorretos. Se ainda não tem uma conta, toque em Criar conta.");
+                } else if (detalhe.includes("email not confirmed")) {
+                    setMensagem("Confirme seu e-mail pelo link enviado antes de entrar.");
+                } else if (detalhe.includes("fetch") || detalhe.includes("network")) {
+                    setMensagem("Não foi possível conectar ao Supabase. Confira a conexão e tente novamente.");
+                } else {
+                    setMensagem(erro.message || "Não foi possível entrar. Tente novamente.");
+                }
+            })
+            .finally(() => setCarregando(false));
     }
 
     return (
@@ -56,16 +70,11 @@ export default function TelaLogin({ aoEntrar, aoCadastrar, aoEsquecerSenha }: Pr
                                 returnKeyType="go"
                             />
 
-                            <TouchableOpacity
-                                style={styles.forgot}
-                                accessibilityRole="button"
-                                onPress={() => {
-                                    if (!email.trim()) return Alert.alert("Informe seu e-mail", "Digite seu e-mail para receber o link de recuperação.");
-                                    aoEsquecerSenha(email.trim()).then(() => Alert.alert("Confira seu e-mail", "Enviamos as instruções para redefinir sua senha.")).catch((erro: Error) => Alert.alert("Erro", erro.message));
-                                }}
-                            >
-                                <Text style={styles.link}>Esqueci minha senha</Text>
-                            </TouchableOpacity>
+                            {!!mensagem && (
+                                <Text accessibilityRole="alert" style={styles.message}>
+                                    {mensagem}
+                                </Text>
+                            )}
 
                             <TouchableOpacity style={styles.primaryButton} onPress={entrar} disabled={carregando} accessibilityRole="button">
                                 <Text style={styles.buttonText}>{carregando ? "Entrando..." : "Entrar"}</Text>
@@ -136,14 +145,16 @@ const styles = StyleSheet.create({
         color: "#25272b",
         fontSize: 17,
     },
-    forgot: { 
-        alignSelf: "flex-end", 
-        paddingVertical: 18 
-    },
     link: { 
         color: "#8737d7", 
         fontWeight: "700", 
         fontSize: 15 
+    },
+    message: {
+        color: "#a12828",
+        fontSize: 14,
+        lineHeight: 20,
+        marginBottom: 14,
     },
     primaryButton: {
         height: 70,

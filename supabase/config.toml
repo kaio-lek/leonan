@@ -1,0 +1,2 @@
+[functions.geocode-event-address]
+verify_jwt = true
